@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Underglaze</title>
+<meta name="description" content="Scrape the mud, read the pattern, mend the fountain. A tile game for iPhone.">
+<meta property="og:title" content="Underglaze">
+<meta property="og:description" content="Scrape the mud, read the pattern, mend the fountain. A tile game for iPhone.">
+<meta property="og:image" content="https://serkansgap.github.io/underglaze-site/kapak.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="simge.png"><link rel="apple-touch-icon" href="simge.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main>
+  <h1>Underglaze</h1>
+  <p id="soz" class="soz"></p>
+  <canvas id="cini" width="900" height="900" hidden></canvas>
+  <img id="kapak" src="kapak.jpg" alt="" hidden>
+  <div class="dugmeler"><a id="ac" class="dugme" hidden></a><a id="indir" class="dugme sir" hidden></a></div>
+  <p id="yakinda" hidden></p>
+</main>
+<footer><a href="support.html" id="destek"></a><a href="privacy.html" id="gizlilik"></a></footer>
+<script src="core.js"></script><script src="art.js"></script><script src="cesme.js"></script><script src="hamam.js"></script><script src="sokak.js"></script>
+<script>
+(function () {
+  "use strict";
+  // Mağaza numarası belli olunca site.mjs buraya yazar. O zamana kadar indirme düğmesi çıkmaz.
+  const MAGAZA = "", tr = /^tr\b/i.test(navigator.language || ""), D = (a, b) => (tr ? a : b), $ = q => document.querySelector(q), C = globalThis.Core, A = globalThis.Art;
+  document.documentElement.lang = tr ? "tr" : "en"; $("#destek").textContent = D("Destek", "Support"); $("#gizlilik").textContent = D("Gizlilik", "Privacy"); document.body.style.backgroundImage = `url(${A.ground("#19b5ad", "#14a9a2")})`;
+  const soz = s => { $("#soz").textContent = s; }, cv = $("#cini"), g = cv.getContext("2d");
+  if (MAGAZA) { $("#indir").href = "https://apps.apple.com/app/id" + MAGAZA; $("#indir").textContent = D("App Store'dan indir", "Get it on the App Store"); $("#indir").hidden = false; } else { $("#yakinda").textContent = D("Yakında App Store'da.", "Coming soon to the App Store."); $("#yakinda").hidden = false; }
+  const uygulama = yazi => { $("#ac").href = "underglaze://play" + location.hash; $("#ac").textContent = yazi; $("#ac").hidden = false; };
+
+  function cini(k) {
+    const t = C.fromQuarter(k.quarter, k.crackSeed); t.zemin = k.zemin; const N = A.SIZE, m = A.mud(k.crackSeed & 65535), q = m.getContext("2d"), pat = A.pattern(t); cv.hidden = false; soz(D("Bunu senin için bir dostun gömdü. Parmağınla kazı!", "A friend buried this for you. Scrape with your finger!"));
+    const ciz = () => { g.clearRect(0, 0, 900, 900); g.save(); g.translate(50, 34); g.fillStyle = A.INK; A.rr(g, -14, -14, N + 28, N + 62, 44); g.fill(); g.fillStyle = "#c9562f"; A.rr(g, 0, 10, N, N + 24, 30); g.fill(); A.rr(g, 0, 0, N, N, 30); g.clip(); g.drawImage(pat, 0, 0); g.shadowColor = "#8a3f1f"; g.shadowOffsetY = 17; g.drawImage(m, 0, 0); g.restore(); };
+    const B = 16, gorulen = new Set(); let son = null, bitti = false;
+    const yer = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 900 - 50, (e.clientY - r.top) / r.height * 900 - 34]; };
+    const kazi = (x, y) => { const [a, b] = son || [x, y], n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / 18)); q.globalCompositeOperation = "destination-out"; q.lineCap = "round"; q.lineWidth = 150; q.beginPath(); q.moveTo(a, b); q.lineTo(x + .1, y); q.stroke(); for (let i = 1; i <= n; i++) { const X = a + (x - a) * i / n, Y = b + (y - b) * i / n; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const p = Math.floor(X / N * B) + u, r = Math.floor(Y / N * B) + v; if (p >= 0 && r >= 0 && p < B && r < B) gorulen.add(r * B + p); } } son = [x, y]; if (!bitti && gorulen.size > B * B * .72) { bitti = true; q.clearRect(0, 0, N, N); soz(D("Çini senin! Oyunda aç, çeşmene konsun.", "It's yours! Open it in the game to put it on your fountain.")); } ciz(); };
+    cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); son = null; kazi(...yer(e)); }); cv.addEventListener("pointermove", e => { if (son) kazi(...yer(e)); }); for (const o of ["pointerup", "pointercancel"]) cv.addEventListener(o, () => { son = null; });
+    ciz(); uygulama(D("Oyunda aç", "Open in the game"));
+  }
+  // Dostun evi örtülü gelir: önce oyuncu kendininkini yapsın
+  function ev(gun, renk) {
+    const o = C.ev(gun), S = globalThis.Sokak; cv.hidden = false; cv.className = "ev"; cv.width = S.W; cv.height = S.H; S.ciz(g, { tur: o.tur, yasak: o.yasak, bicim: o.bicim, baca: o.baca, renk, en: o.en, boy: o.boy, du: Array(o.en * o.boy).fill(null), eski: [], dikis: [], acik: true, kur: 1, isik: 1, sec: -1, hedef: -1, uc: null, now: 0, calm: true, perde: true });
+    soz(D("Dostun bu evi bitirdi. Sen de kendininkini yap, yan yana bakın.", "Your friend finished this house. Build yours and compare.")); uygulama(D("Oyunda aç", "Open in the game"));
+  }
+  function basla() {
+    const c = /^#c=([\w.\-]+)$/.exec(location.hash), e = /^#e=(\d{5})\.([0-5])\.[0-9a-f.]+$/.exec(location.hash), k = c && C.decode(c[1]);
+    if (k) return cini(k); if (e && +e[1] >= 20800 && +e[1] < 40000) return ev(+e[1], +e[2]);
+    soz(D("Çamuru kazı, deseni oku, çeşmeyi onar.", "Scrape the mud, read the pattern, mend the fountain.")); $("#kapak").hidden = false;
+  }
+  basla(); addEventListener("hashchange", () => location.reload());
+})();
+</script>
+</body>
+</html>
