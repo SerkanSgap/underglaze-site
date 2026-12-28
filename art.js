@@ -4,7 +4,7 @@
   const C = root.Core;
   const INK = "#14213d", SLIP = "#fdf8ea", LEAF = "#35935c";
   const COL = ["#2450c4", "#12a5a0", "#ee4a30"], PALE = ["#8fb0f5", "#96e3dc", "#ffb59e"];
-  const ZEMIN = [SLIP, "#ffdc85", "#ffcdbf", "#dccff5"];
+  const ZEMIN = [SLIP, "#ffdc85", "#ffcdbf", "#dccff5", "#1f7a5c"]; // sonuncusu yalnız Bursa Yeşili'nin
   const NAMES = ["Hatayi", "Lale", "Karanfil", "Sümbül", "Selvi", "Nar", "Tavus", "Balık", "Kartal"];
   const SIZE = 800, EDGE = 28, CELL = (SIZE - EDGE * 2) / 4;
   const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h || w; return c; };
@@ -189,10 +189,17 @@
     }
     g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(EDGE, EDGE, SIZE - EDGE * 2, SIZE - EDGE * 2);
   }
+  // Sultan Kartalı: bütün çini tek resimdir.
+  function kartalCini() {
+    const c = mk(SIZE), g = c.getContext("2d"); border(g, true); g.fillStyle = PALE[1]; g.fillRect(EDGE + 2, EDGE + 2, SIZE - EDGE * 2 - 4, SIZE - EDGE * 2 - 4);
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) sekiz(g, EDGE + 78 + x * (SIZE - EDGE * 2 - 156), EDGE + 78 + y * (SIZE - EDGE * 2 - 156), 58, SLIP);
+    motif(g, 8, SIZE / 2, SIZE / 2, 4.5); return c;
+  }
   function pattern(t) {
+    if (t.tek === 5) return kartalCini();
     const c = mk(SIZE), g = c.getContext("2d"), half = mk(SIZE), h = half.getContext("2d");
     if (t.kind === "yildiz") { // çeyrek bir kez çizilir, dört kez döndürülür
-      g.fillStyle = MOR; g.fillRect(0, 0, SIZE, SIZE); g.fillStyle = SLIP; g.fillRect(EDGE, EDGE, SIZE - EDGE * 2, SIZE - EDGE * 2); h.beginPath(); h.rect(0, 0, 400, 400); h.clip();
+      g.fillStyle = MOR; g.fillRect(0, 0, SIZE, SIZE); g.fillStyle = ZEMIN[t.zemin || 0]; g.fillRect(EDGE, EDGE, SIZE - EDGE * 2, SIZE - EDGE * 2); h.beginPath(); h.rect(0, 0, 400, 400); h.clip();
       for (const i of [0, 1, 4, 5]) cellArt(h, t, i);
       for (let s = 0; s < 4; s++) { g.save(); g.translate(400, 400); g.rotate(s * Math.PI / 2); g.translate(-400, -400); g.drawImage(half, 0, 0); g.fillStyle = COL[1]; for (let k = 0; k < 8; k++) { g.save(); g.translate(EDGE + (k + .5) * CELL / 2, EDGE / 2); g.rotate(Math.PI / 4); g.fillRect(-6, -6, 12, 12); g.restore(); } g.restore(); }
       for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) if ((x % 4 && y % 4)) { sekiz(g, EDGE + x * CELL, EDGE + y * CELL, 23, x === 2 && y === 2 ? COL[2] : COL[1]); }
@@ -203,8 +210,10 @@
     h.beginPath(); h.rect(0, 0, SIZE / 2, quad ? SIZE / 2 : SIZE); h.clip(); buds(h, quad);
     for (let i = 0; i < 16; i++) if ((i & 3) < 2 && (!quad || i < 8)) cellArt(h, t, i);
     for (const [sx, sy] of quad ? [[1, 1], [-1, 1], [1, -1], [-1, -1]] : [[1, 1], [-1, 1]]) {
+      if (t.tek === 1 && sx < 0) { h.clearRect(0, 0, SIZE, SIZE); buds(h, quad); for (let i = 0; i < 16; i++) if ((i & 3) < 2) cellArt(h, { ...t, cells: t.cells.map((c, j) => ({ ...c, m: t.cells[C.mirror(j)].m })) }, i); } // Ters Ayna: dallar aynı, motif öteki
       g.save(); g.translate(sx < 0 ? SIZE : 0, sy < 0 ? SIZE : 0); g.scale(sx, sy); g.drawImage(half, 0, 0); g.restore();
     }
+    if (t.kind === "gomulu") for (const i of t.golds || []) gild(g, t, i); // oyuncunun yaldızlı çinisi duvarda da yaldızlıdır
     return c;
   }
   function crack(g, i, seed) {
@@ -223,6 +232,11 @@
   // Çamurun üstünde altının parıltısı: dört kollu yıldız
   function glint(g, x, y, s) {
     g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 - Math.PI / 2, q = k % 2 ? s * .3 : s; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.lineJoin = "round"; g.strokeStyle = INK; g.lineWidth = 14; g.stroke(); g.fillStyle = "#ffc531"; g.fill();
+  }
+  // Mercan Karanfil: çamurun altındaki kabarık boya, üstte beş dilimli bir tümsek yapar.
+  function kabarik(g, i) {
+    const p = new Path2D(), x = EDGE + ((i & 3) + .5) * CELL, y = EDGE + ((i >> 2) + .5) * CELL; for (let k = 0; k <= 60; k++) { const a = k * Math.PI / 30 - Math.PI / 2, q = 50 + 9 * Math.cos(a * 5 + Math.PI / 2); p.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } p.closePath();
+    g.save(); g.translate(0, 12); g.fillStyle = "#8a3f1f"; g.fill(p); g.restore(); g.fillStyle = "#f0b07a"; g.fill(p); g.strokeStyle = "#8a3f1f"; g.lineWidth = 5; g.stroke(p);
   }
   // İs: bölmenin kenarlarından içeri yürüyen tek parça leke. Motif ortada okunur.
   function soot(g, i, seed) {
@@ -270,5 +284,5 @@
   }
   let filmC;
   function film() { if (!filmC) { filmC = mk(SIZE); const g = filmC.getContext("2d"); g.fillStyle = "#f5d2a2"; g.fillRect(0, 0, SIZE, SIZE); } return filmC; }
-  root.Art = { yildizYolu, yildizGovde, UC, ZEMIN, SIZE, EDGE, CELL, COL, PALE, INK, SLIP, NAMES, mk, rr, motif, token, coin, mill, tool, ground, hole, pattern, crack, gild, glint, soot, fault, staple, staples, mud, bare, damp, film };
+  root.Art = { yildizYolu, yildizGovde, UC, ZEMIN, SIZE, EDGE, CELL, COL, PALE, INK, SLIP, NAMES, mk, rr, motif, token, coin, mill, tool, ground, hole, pattern, crack, gild, kabarik, glint, soot, fault, staple, staples, mud, bare, damp, film };
 })(globalThis);

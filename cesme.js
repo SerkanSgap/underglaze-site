@@ -4,7 +4,7 @@
   const A = root.Art, INK = A.INK, W = 828, H = 1120, TAS = "#f8ead0", KIR = "#cfa877";
   // Çini yerleri: niş üst sırası, niş alt sırası, sol sütun, sağ sütun. [x, y, boy, bölüm]
   const YER = [[259, 440, 150, 0], [419, 440, 150, 0], [259, 600, 150, 1], [419, 600, 150, 1], [38, 400, 128, 2], [38, 540, 128, 2], [38, 680, 128, 2], [662, 400, 128, 3], [662, 540, 128, 3], [662, 680, 128, 3]];
-  const UST = [[179, 96, 150], [339, 96, 150], [499, 96, 150]]; // sağlam, misafir, sağlam
+  const UST = [[126, 100, 150], [316, 80, 196], [552, 100, 150]]; // sağlam, misafir, sağlam
   const LEKE = [[[300, 415, 60, 22], [560, 520, 34, 50], [250, 480, 26, 44]], [[250, 700, 30, 60], [580, 760, 44, 30], [470, 765, 60, 18]], [[102, 372, 62, 22], [70, 840, 48, 40], [184, 600, 16, 70]], [[726, 372, 58, 24], [760, 850, 40, 46], [646, 640, 14, 70]]];
   const clamp = v => Math.max(0, Math.min(1, v));
   function kemer(g) { g.beginPath(); g.moveTo(204, 940); g.lineTo(204, 500); g.bezierCurveTo(204, 400, 330, 372, 414, 306); g.bezierCurveTo(498, 372, 624, 400, 624, 500); g.lineTo(624, 940); }
@@ -40,8 +40,8 @@
     // Üst sıra: iki sağlam çini, ortada misafirin yeri
     cini(g, ...UST[0], d.saglam[0]); cini(g, ...UST[2], d.saglam[1]);
     { const [x, y, b] = UST[1]; A.rr(g, x - 17, y - 17, b + 34, b + 36, 26); g.fillStyle = INK; g.fill(); A.rr(g, x - 9, y - 9, b + 18, b + 18, 20); g.fillStyle = "#ffc531"; g.fill();
-      if (d.misafir && !(d.uc && d.uc.k === YER.length && d.uc.t < 1)) cini(g, x + 5, y + 5, b - 10, d.misafir); else { A.rr(g, x + 5, y + 5, b - 10, b - 10, 12); g.fillStyle = "#fff6e2"; g.fill(); kutu(g, x + 38, y + 64, 74, 52, 8, "#ee6a4d", 8); kutu(g, x + 30, y + 46, 90, 26, 8, "#ee6a4d", 8); g.fillStyle = "#ffc531"; g.fillRect(x + 68, y + 50, 14, 62); g.lineWidth = 8; g.beginPath(); g.ellipse(x + 60, y + 34, 15, 10, .5, 0, 7); g.ellipse(x + 90, y + 34, 15, 10, -.5, 0, 7); g.stroke(); } }
-    if (d.yazi) { kutu(g, 322, 214, 184, 48, 12, "#ee6a4d", 8); g.fillStyle = INK; g.font = "900 34px " + d.yazi; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(root.Dil ? root.Dil.L("DOSTTAN") : "DOSTTAN", 414, 240, 164); }
+      if (d.misafir && !(d.uc && d.uc.k === YER.length && d.uc.t < 1)) cini(g, x + 5, y + 5, b - 10, d.misafir); else { A.rr(g, x + 5, y + 5, b - 10, b - 10, 12); g.fillStyle = "#fff6e2"; g.fill(); g.save(); g.translate(x + b / 2, y + b / 2); g.scale(b / 150, b / 150); g.translate(-x - 75, -y - 75); kutu(g, x + 38, y + 64, 74, 52, 8, "#ee6a4d", 8); kutu(g, x + 30, y + 46, 90, 26, 8, "#ee6a4d", 8); g.fillStyle = "#ffc531"; g.fillRect(x + 68, y + 50, 14, 62); g.lineWidth = 8; g.beginPath(); g.ellipse(x + 60, y + 34, 15, 10, .5, 0, 7); g.ellipse(x + 90, y + 34, 15, 10, -.5, 0, 7); g.stroke(); g.restore(); } }
+    if (d.yazi) { kutu(g, 322, 280, 184, 48, 12, "#ee6a4d", 8); g.fillStyle = INK; g.font = "900 34px " + d.yazi; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(root.Dil ? root.Dil.L("DOSTTAN") : "DOSTTAN", 414, 306, 164); }
     // Çini yerleri
     if (bol < 4 && d.acik >= bol && d.kur > 0) iskele(g, YER.filter(s => s[3] === bol), d.kur);
     YER.forEach(([x, y, b, r], k) => {

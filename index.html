@@ -34,7 +34,7 @@
   const uygulama = yazi => { $("#ac").href = "underglaze://play" + location.hash; $("#ac").textContent = yazi; $("#ac").hidden = false; };
 
   function cini(k) {
-    const t = C.fromQuarter(k.quarter, k.crackSeed); t.zemin = k.zemin; const N = A.SIZE, m = A.mud(k.crackSeed & 65535), q = m.getContext("2d"), pat = A.pattern(t); cv.hidden = false; soz(D("Bunu senin için bir dostun gömdü. Parmağınla kazı!", "A friend buried this for you. Scrape with your finger!"));
+    const t = C.kodCini(k); const N = A.SIZE, m = A.mud(k.crackSeed & 65535), q = m.getContext("2d"), pat = A.pattern(t); cv.hidden = false; soz(D("Bunu senin için bir dostun gömdü. Parmağınla kazı!", "A friend buried this for you. Scrape with your finger!"));
     const ciz = () => { g.clearRect(0, 0, 900, 900); g.save(); g.translate(50, 34); g.fillStyle = A.INK; A.rr(g, -14, -14, N + 28, N + 62, 44); g.fill(); g.fillStyle = "#c9562f"; A.rr(g, 0, 10, N, N + 24, 30); g.fill(); A.rr(g, 0, 0, N, N, 30); g.clip(); g.drawImage(pat, 0, 0); g.shadowColor = "#8a3f1f"; g.shadowOffsetY = 17; g.drawImage(m, 0, 0); g.restore(); };
     const B = 16, gorulen = new Set(); let son = null, bitti = false;
     const yer = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 900 - 50, (e.clientY - r.top) / r.height * 900 - 34]; };

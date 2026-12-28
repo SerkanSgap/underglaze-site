@@ -98,12 +98,83 @@
     { ad: "Han", cat: 4, is: .5, kat: 1.7, hedef: 9, altin: true, iznik: true },
     { ad: "Saray", cat: 5, is: .55, kat: 3.5, hedef: 10, altin: true, iznik: true },
   ], SARAY = 5, SAYILIR = 4; // bu zincirden kısa çini yere sayılmaz, yoksa tek bölme açıp geçilir
-  function yerCini(k, seed, novelty = 0) {
-    const y = KAZI[k], t = y.yildiz ? makeYildiz(seed, y.cat) : y.iznik ? makeIznik(seed, y.cat, novelty) : makeTile(seed, y.cat, novelty), r = rng(seed ^ 0x51ed270b), all = [...Array(16).keys()];
-    t.yer = k; t.base = BASE * y.kat; t.isli = new Set(all.filter(() => r() < y.is));
-    if (y.altin) { const l = all.filter(i => t.cells[i].m >= 0); t.gold = l[Math.floor(r() * l.length)]; }
+  /* Seçme çini tek özellik, Usta işi bir sır ile bir yara taşır. Sır kazandırır; yara zorlaştırır ve değeri katlar. yer: açıldığı kazı yeri, kat: yaranın değer katı.
+     Her özellik, zorluğunun karşılığını verdiği yerde açılır. Ölçüm: test/nadir_sim.mjs */
+  const OZ = {
+    yaldiz: { yer: 1 }, ikiz: { yer: 1 }, boya: { yer: 2 }, dolu: { yer: 4, agir: .5 },
+    catlak: { yer: 1, kat: 1.75 }, dal: { yer: 1, kat: 1.5 }, is: { yer: 2, kat: 1.75 }, ayna: { yer: 3, kat: 1.25, saray: 1.5 }, az: { yer: 4, kat: 2.5 },
+  }, OZ_ORAN = [0, .18, .18, .18, .18, .2], OZ_GARANTI = 7, USTA_ORAN = [0, 0, .05, .06, .07, .08], USTA_GARANTI = 15,
+    KILAVUZ = { ucret: [0, 0, 300, 400, 500, 800], boy: 5, usta: [3, 1] }, // kılavuz: beş çinilik gezi; kalan 3 ve 1 iken, yani üçüncü ve beşinci çini Usta işidir
+    AZ = 7, OZ_IS = .15, ALTIN = .4, IKIZ = .1;
+  const ozVar = (t, q) => !!t.oz && t.oz.includes(q), ozKat = t => (t.oz || []).reduce((n, q) => n * ((t.yer === SARAY && OZ[q].saray) || OZ[q].kat || 1), 1);
+  // Kırılgan çinide kazı hakkı bitti mi?
+  const kaziHak = t => (ozVar(t, "az") ? AZ : t.tek === 5 ? TEK.kazi : 0), kaziBitti = (t, s) => !!kaziHak(t) && dugCount(s) >= kaziHak(t);
+  const altinlar = t => t.golds || (t.gold === undefined ? [] : [t.gold]);
+  // Sıradaki çininin özelliği. u: Usta işi gelmeyen çini sayısı, zorla: bu çini Usta işi olsun. kuru: üst üste gelen sade çini, gor: görülmüş özellikler. İlk Seçme hep yaldızlıdır; görülmemiş özellik iki kat sık gelir.
+  function ozSec(k, seed, kuru, gor, u = 0, zorla = false) {
+    if (!OZ_ORAN[k]) return []; if (!zorla && !Object.keys(gor).length) return kuru ? ["yaldiz"] : [];
+    const r = rng(seed ^ 0x6a09e667), z = r(), p = USTA_ORAN[k];
+    if (p && (zorla || u >= USTA_GARANTI || z < p)) return [ozCek(q => !OZ[q].kat, k, r, gor), ozCek(q => OZ[q].kat, k, r, gor)];
+    return z >= p + OZ_ORAN[k] && kuru < OZ_GARANTI ? [] : [ozCek(() => true, k, r, gor)];
+  }
+  function ozCek(uygun, k, r, gor) {
+    const l = Object.keys(OZ).filter(q => OZ[q].yer <= k && uygun(q)), w = l.map(q => (OZ[q].agir || 1) * (gor[q] ? 1 : 2)); let x = r() * w.reduce((a, b) => a + b, 0);
+    return l.find((_, i) => (x -= w[i]) < 0) || l[0];
+  }
+  // Kurallı çatlak kümeleri: "dal" n bitişik bölme, "ayna" n/2 eş çift (yıldızda eş, tam karşıdaki bölmedir).
+  const KUMELER = {};
+  function kumeler([tur, n, yildiz]) {
+    return KUMELER[tur + n + yildiz] ||= (() => {
+      let u = new Set([0]); if (tur === "ayna") { const c = [...Array(16).keys()].filter(i => i < (yildiz ? 15 - i : mirror(i))).map(i => 1 << i | 1 << (yildiz ? 15 - i : mirror(i))); for (let k = 0; k < n / 2; k++) { const l = new Set(); for (const m of u) for (const p of c) if (!(m & p)) l.add(m | p); u = l; } }
+      else { const kom = [...Array(16).keys()].map(i => around(i).reduce((m, [j]) => m | 1 << j, 0)); for (let k = 0; k < n; k++) { const l = new Set(); for (const m of u) for (let j = 0; j < 16; j++) if (!(m >> j & 1) && (!m || kom[j] & m)) l.add(m | 1 << j); u = l; } }
+      return [...u].sort((a, b) => a - b);
+    })();
+  }
+  function yerCini(k, seed, novelty = 0, oz = []) {
+    const y = KAZI[k], cat = y.cat + (oz.includes("catlak") ? 1 : 0), t = y.yildiz ? makeYildiz(seed, cat) : y.iznik ? makeIznik(seed, cat, novelty) : makeTile(seed, cat, novelty), r = rng(seed ^ 0x51ed270b), all = [...Array(16).keys()], is = y.is + (oz.includes("is") ? OZ_IS : 0);
+    t.yer = k; t.base = BASE * y.kat; t.isli = new Set(all.filter(() => r() < is)); const l = all.filter(i => t.cells[i].m >= 0);
+    if (y.altin) t.gold = l[Math.floor(r() * l.length)];
+    if (!oz.length) return t; t.oz = oz;
+    if (oz.includes("yaldiz")) { const s = new Set([t.gold]); while (s.size < 3) s.add(l[Math.floor(r() * l.length)]); t.golds = [...s]; delete t.gold; }
+    if (oz.includes("dal")) t.kume = ["dal", cat, false]; if (oz.includes("ayna")) t.kume = ["ayna", cat + cat % 2, !!y.yildiz];
+    if (t.kume) t.cracks = dalSec(kumeler(t.kume), rng(seed + 9));
+    if (oz.includes("dolu")) { // boş bölmeler de çiçek açar ve her yana dal verir: zincir 16'ya çıkar
+      const bos = all.filter(i => t.cells[i].m < 0), m = Math.floor(r() * 3); for (const i of bos) t.cells[i] = { ...t.cells[i], m, c: 0 };
+      for (const i of bos) for (const [j, d, b] of around(i)) { t.cells[i].c |= d; t.cells[j].c |= b; }
+    }
     return t;
   }
+  /* Eşsiz çiniler: Bahçe dışında her yerin bir tane, kendi kuralıyla. Satılmaz, Defter'e girer. iz: o yerde biriken iz dolunca gelir. Ölçüm: test/nadir_sim.mjs essiz
+     1 Ters Ayna: karşı bölmede hep öteki motif. 2 Bursa Yeşili: bütün motifler altın, yalnız kazılan sayılır. 3 Lüster Yıldız: desen başta bir kez görünür.
+     4 Mercan Karanfil: kırmızılar çamurun altından kabarık durur, yedisi istenir. 5 Sultan Kartalı: tek resim, damga yok, 11 kazı hakkı var. */
+  const TEK = { iz: [0, 6, 7, 8, 9, 10], sans: .003, hedef: [0, 7, 8, 7, 7, 10], kazi: 11 };
+  function tekCini(k, seed) {
+    const y = KAZI[k], r = rng(seed ^ 0x2545f491), all = [...Array(16).keys()]; let t;
+    if (k === 1) { t = makeTile(seed, y.cat); const a = Math.floor(r() * 3), b = (a + 1 + Math.floor(r() * 2)) % 3; for (const i of all) if ((i & 3) < 2 && t.cells[i].m >= 0) { const q = r() < .5; t.cells[i].m = q ? a : b; t.cells[mirror(i)].m = q ? b : a; } t.zemin = 3; }
+    if (k === 2) { t = makeTile(seed, y.cat); t.golds = all.filter(i => t.cells[i].m >= 0); t.cracks = new Set(); while (t.cracks.size < y.cat) t.cracks.add(t.golds[Math.floor(r() * t.golds.length)]); t.zemin = 4; }
+    if (k === 3) { t = makeYildiz(seed, y.cat); t.zemin = 1; }
+    if (k === 4) { // iki dörtlü kırmızı, biri değil; çatlağın ikisi kırmızılarda
+      t = makeIznik(seed, 0); const l = [0, 1, 4, 5].filter(i => t.cells[i].m >= 0), baska = l[Math.floor(r() * l.length)], m = Math.floor(r() * 2);
+      for (const i of l) for (const j of [i, ...partners(t, i)]) t.cells[j].m = i === baska ? m : 2;
+      const cek = (a, n) => { const s = new Set(); while (s.size < n) s.add(a[Math.floor(r() * a.length)]); return [...s]; }, kir = all.filter(i => t.cells[i].m === 2); t.cracks = new Set([...cek(kir, 2), ...cek(all.filter(i => !kir.includes(i)), 2)]);
+    }
+    if (k === 5) t = { kind: "iznik", seed, cells: all.map(i => ({ m: 8, c: around(i).reduce((n, [, d]) => n | d, 0) })), cracks: placeCracks(rng(seed), 6) };
+    t.yer = k; t.tek = k; t.base = BASE * y.kat; t.isli = new Set(all.filter(() => r() < y.is)); return t;
+  }
+  // Hedef: kaçı tamam? Damgaların doğruluğu bitmeden söylenmez (included yalnız biten çinide damgayı sayar).
+  function tekDurum(t, s) {
+    const l = included(t, s), k = t.tek, n = k === 2 ? l.filter(i => s.open[i]).length : k === 4 ? l.filter(i => t.cells[i].m === 2).length : k === 5 ? l.length : longest(t, s).length;
+    return { n: Math.min(n, TEK.hedef[k]), need: TEK.hedef[k] };
+  }
+  const tekTamam = (t, s) => { const q = tekDurum(t, s); return !broke(t, s) && q.n >= q.need; };
+  // Sıradaki çini eşsiz mi? durum: 0 yok, 1 kenetli, 2 sağlam. Göl'ünki ilk kez iz istemez: Göl'ün son çinisidir, Göl'ü geçmiş oyuncuya hemen gelir.
+  const tekMi = (k, seed, iz, durum, golSonu) => !!TEK.iz[k] && durum < 2 && (iz >= TEK.iz[k] || (!durum && (k === 3 && golSonu || rng(seed ^ 0x1b873593)() < TEK.sans)));
+  /* Usta kazıları: Saray bitince açılır. Her basamakta iki yara birlikte gelir ve sağlam çini belli uzunlukta zincir ister. 12 basamaktan sonra aynı sıra döner. Ölçüm: test/nadir_sim.mjs kazi */
+  const UKAZ = { kat: 2, l: [ // kazı yeri, iki yara, istenen zincir
+    [3, "dal", "is", 7], [2, "catlak", "is", 6], [5, "dal", "is", 7], [3, "ayna", "is", 7], [5, "ayna", "catlak", 8], [2, "dal", "catlak", 8],
+    [3, "az", "catlak", 7], [5, "catlak", "is", 8], [3, "az", "is", 7], [5, "dal", "catlak", 9], [3, "ayna", "catlak", 10], [5, "az", "dal", 7]] };
+  const ukaz = n => UKAZ.l[n % UKAZ.l.length], ukazOdul = n => 200 + 50 * Math.min(n, 12);
+  function ukazCini(n, seed) { const [y, a, b, need] = ukaz(n), t = yerCini(y, seed, .35, [a, b]); t.base = BASE * UKAZ.kat; t.ukaz = { n, need }; return t; }
   /* Müzenin panosu: 3x4 parça, her biri ayrı kazı. Parça, 16 bölmenin en az `esik` kadarı belli olunca çıkar (açılan ya da eşinden damgalanan). Ölçüm: test/pano.mjs
      ucret: her panonun kazı ücreti; sonraki pano, öncekinin 12 parçası takılınca açılır. Orta sütun kendi içinde aynalıdır; kenar parçanın eşi panonun karşı yanındaki parçadır. Çatlak ve is Saray'daki gibidir, altın ve yıkanmış bölme yoktur.
      kural: "dal" panosunda çatlakların hepsi birbirine değer, tek bir dal gibi. "ayna" panosunda çatlaklar sol-sağ çift çifttir.
@@ -128,7 +199,7 @@
   // İlk kazı hep sağlamdır: çatlağa denk gelirse çatlak, oyuncunun henüz bilgi almadığı bir bölmeye taşınır.
   function ilkGuvenli(t, s, i) {
     if (dugCount(s) || !t.cracks.has(i)) return;
-    if (t.kural) { const l = KUME[t.kural]().filter(m => !(m >> i & 1) && Object.keys(s.taps).every(k => !!(m >> k & 1) === !!s.taps[k])); if (l.length) { const d = dalSec(l, rng(t.seed + i)); t.cracks.clear(); for (const k of d) t.cracks.add(k); } return; } // bütün küme taşınır, kural bozulmaz; tokmakla duyulan değişmez
+    if (t.kural || t.kume) { const l = (t.kume ? kumeler(t.kume) : KUME[t.kural]()).filter(m => !(m >> i & 1) && !s.open.some((o, k) => o && m >> k & 1) && Object.keys(s.taps).every(k => !!(m >> k & 1) === !!s.taps[k])); if (l.length) { const d = dalSec(l, rng(t.seed + i)); t.cracks.clear(); for (const k of d) t.cracks.add(k); } return; } // bütün küme taşınır, kural bozulmaz; tokmakla duyulan değişmez
     const l = [...Array(16).keys()].filter(j => j !== i && !s.open[j] && !t.cracks.has(j) && s.taps[j] === undefined), puan = j => (around(j).some(([k]) => gosterir(t, s, k)) ? 2 : 0) + ((t.cells[j].m < 0) === (t.cells[i].m < 0) ? 0 : 1);
     if (!l.length) return; const en = Math.min(...l.map(puan)), iyi = l.filter(j => puan(j) === en); t.cracks.delete(i); t.cracks.add(iyi[Math.floor(rng(t.seed + i)() * iyi.length)]);
   }
@@ -142,7 +213,7 @@
   }
   // Siparişin durumu. Çini bitmeden sorulursa yalnız kazılanı sayar, damgaların doğruluğunu ele vermez.
   function progress(o, t, s) {
-    const h = hits(t, s), z = longest(t, s), dug = dugCount(s), need = { renk: 4, saglam: 7, az: 5, boydan: 4 }[o.tur];
+    const h = hits(t, s), z = longest(t, s), dug = dugCount(s), need = o.need || { renk: 4, saglam: 7, az: 5, boydan: 4 }[o.tur];
     const n = o.tur === "renk" ? z.filter(i => t.cells[i].m % 3 === o.renk).length : o.tur === "boydan" ? new Set(z.map(i => i & 3)).size : z.length;
     return { n: Math.min(n, need), need, dug, dead: broke(t, s) || (o.tur === "saglam" && h > 0) || (o.tur === "az" && dug > 5) };
   }
@@ -204,11 +275,17 @@
     });
     return { kind: "gomulu", quarter: q, seed: crackSeed, cells, cracks: placeCracks(rng(crackSeed)) };
   }
+  /* Oyuncunun kendi çinisine koyabildiği sırlar: her birini SIR_OGREN sağlam çinide çıkaran öğrenir. Altınların yeri dizilişten gelir, üretirken görülen yerde kalır. */
+  const SIR = ["", "yaldiz", "ikiz", "boya"], SIR_UCRET = [0, 200, 150, 150], SIR_OGREN = 3;
+  function sirla(t, sir) {
+    if (!sir) return t; t.oz = [SIR[sir]]; if (SIR[sir] === "yaldiz") { const r = rng(t.quarter.reduce((n, p) => n * 32 + p.m * 4 + p.r, 1)), s = new Set(); while (s.size < 3) s.add(Math.floor(r() * 16)); t.golds = [...s]; } return t;
+  }
+  const kodCini = k => { if (k.yildiz) return { ...yildizCini(k.quarter), seed: k.crackSeed, cracks: placeCracks(rng(k.crackSeed)) }; const t = fromQuarter(k.quarter, k.crackSeed); t.zemin = k.zemin; return sirla(t, k.sir); }; // decode'un verdiğinden çini
   /* Hamam: yan yana gelen çinilerin dalları birleşir (ulama). Eski çini sökülmez, komşuları ona uyar.
      Çini aynalı olduğu için karşı kenarları aynıdır: bir satırdaki bütün çiniler aynı yan dalları, bir sütundakiler aynı üst dalları ister.
      Eski çinilerin satırı da sütunu da ayrıdır; aynı çini bütün boş yerlere uymaz. Oda sırası açılış sırasıdır. */
   const HAMAM = [{ ad: "Soğukluk", nin: "Soğukluk'un", e: "Soğukluk'a", zemin: "sarı", en: 2, boy: 2, iskele: 300, eski: { 0: [{ m: 4, r: 0 }, { m: 1, r: 2 }, { m: 4, r: 2 }, { m: 0, r: 0 }], 3: [{ m: 5, r: 2 }, { m: 0, r: 0 }, { m: 2, r: 0 }, { m: 1, r: 2 }] } },
-    { ad: "Ilıklık", nin: "Ilıklık'ın", e: "Ilıklık'a", zemin: "pembe", en: 3, boy: 3, iskele: 1200, eski: { 0: [{ m: 3, r: 1 }, { m: 5, r: 3 }, { m: 1, r: 3 }, { m: 4, r: 1 }], 5: [{ m: 2, r: 3 }, { m: 1, r: 1 }, { m: 0, r: 2 }, { m: 3, r: 0 }] } },
+    { ad: "Ilıklık", nin: "Ilıklık'ın", e: "Ilıklık'a", zemin: "pembe", en: 3, boy: 3, iskele: 1200, hediye: { yer: 1, cini: [{ m: 2, r: 1 }, { m: 1, r: 2 }, { m: 1, r: 3 }, { m: 0, r: 0 }] }, eski: { 0: [{ m: 3, r: 1 }, { m: 5, r: 3 }, { m: 1, r: 3 }, { m: 4, r: 1 }], 5: [{ m: 2, r: 3 }, { m: 1, r: 1 }, { m: 0, r: 2 }, { m: 3, r: 0 }] } },
     // Son oda: dost yeri sökülmez, içinde dostun çinisi, yoksa atölyenin çinisi durur. Hangi çini gelirse gelsin oda biter: sökülmeyen üç çininin satırı da sütunu da ayrıdır. sira: gösterilen yerler dostun çevresinden başlar.
     { ad: "Sıcaklık", nin: "Sıcaklık'ın", e: "Sıcaklık'a", zemin: "lila", en: 3, boy: 4, iskele: 3000, dost: 4, atolye: [{ m: 0, r: 0 }, { m: 5, r: 3 }, { m: 4, r: 2 }, { m: 2, r: 1 }], sira: [1, 3, 5, 7, 0, 8, 6, 10, 11], eski: { 2: [{ m: 3, r: 3 }, { m: 1, r: 2 }, { m: 5, r: 2 }, { m: 0, r: 0 }], 9: [{ m: 2, r: 2 }, { m: 4, r: 3 }, { m: 0, r: 0 }, { m: 1, r: 3 }] } }];
   // k yerindeki çiniyi en iyi biçimde çevirince kaç kopuk uç azalır
@@ -298,15 +375,16 @@
   // Eş ödülü: aynanın iki yanı da kazılıp sağlam çıkarsa hemen ödenir. Damga sayılmaz.
   // Yıldızda ayna olmadığından eş, tam karşıdaki bölmedir (yarım tur).
   const karsi = (t, i) => (t.kind === "yildiz" ? 15 - i : mirror(i));
-  const PAIR = 10, isPair = (t, s, i) => { const j = karsi(t, i); return t.cells[i].m >= 0 && s.open[i] && s.open[j] && !t.cracks.has(i) && !t.cracks.has(j); };
+  const PAIR = 10, isPair = (t, s, i) => { if (t.tek === 1 || t.tek === 5) return false; const j = karsi(t, i); return t.cells[i].m >= 0 && s.open[i] && s.open[j] && !t.cracks.has(i) && !t.cracks.has(j); };
   const pairPay = (t, s) => PAIR * [...Array(16).keys()].filter(i => (i & 3) < 2 && isPair(t, s, i)).length;
   const wrongMarks = (t, s) => Object.entries(s.marks).filter(([i, m]) => t.cells[i].m !== m).length;
   function value(t, s) {
     if (broke(t, s)) return 0;
-    const h = hits(t, s) > (s.kenet || 0), z = longest(t, s), L = z.length, altin = t.gold !== undefined && z.includes(t.gold) ? 1.5 : 1;
-    return !L ? 0 : Math.max(1, Math.floor(((t.base || BASE) * L * L / 4) * (h ? 0.5 : 1) * altin * Math.pow(0.9, s.done ? wrongMarks(t, s) : 0)));
+    const h = hits(t, s) > (s.kenet || 0), z = longest(t, s), L = z.length, altin = t.golds ? 1 + ALTIN * t.golds.filter(i => z.includes(i)).length : t.gold !== undefined && z.includes(t.gold) ? 1.5 : 1, oz = ozKat(t) * (ozVar(t, "ikiz") ? 1 + IKIZ * pairPay(t, s) / PAIR : 1);
+    return !L ? 0 : Math.max(1, Math.floor(((t.base || BASE) * L * L / 4) * (h ? 0.5 : 1) * altin * oz * Math.pow(0.9, s.done ? wrongMarks(t, s) : 0)));
   }
-  function dust(t, s) {
+  const dust = (t, s) => dustSade(t, s).map(n => n * (ozVar(t, "boya") ? 2 : 1));
+  function dustSade(t, s) {
     const d = [0, 0, 0];
     for (const i of included(t, s)) d[t.cells[i].m % 3]++;
     if (!broke(t, s)) return d;
@@ -327,18 +405,22 @@
   const ZEMIN = 4; // krem, sarı, pembe, lila
   const check = s => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) & 255, 7);
   const hex = (n, w) => n.toString(16).padStart(w, "0");
-  function encode(q, crackSeed, zemin = 0) {
-    const body = (zemin ? "3" : "2") + hex(q.reduce((n, p) => (n << 5) | (p.m << 2) | p.r, 0), 5) + hex(crackSeed & 65535, 4) + (zemin ? hex(zemin, 1) : "");
+  // Sürüm 4, zeminden sonra çininin sırrını da taşır (SIR'daki sırası).
+  function encode(q, crackSeed, zemin = 0, sir = 0) {
+    const body = (sir ? "4" : zemin ? "3" : "2") + hex(q.reduce((n, p) => (n << 5) | (p.m << 2) | p.r, 0), 5) + hex(crackSeed & 65535, 4) + (zemin || sir ? hex(zemin, 1) : "") + (sir ? hex(sir, 1) : "");
     return body + hex(check(body), 2);
   }
+  // Yıldız çininin bağlantısı: "y" + dört motif/yön + çatlak tohumu(16) + sağlama(8)
+  const yildizBag = (q, seed) => { const b = yildizKod(q) + hex(seed & 65535, 4); return b + hex(check(b), 2); };
   function decode(code) {
-    if (typeof code !== "string" || !/^(1[0-9a-f]{10}|2[0-9a-f]{11}|3[0-9a-f]{12})$/.test(code)) return null;
-    const old = code[0] === "1", w = old ? 4 : 5, body = code.slice(0, -2), zemin = code[0] === "3" ? parseInt(code[10], 16) : 0; if (zemin >= ZEMIN) return null;
+    if (typeof code === "string" && code[0] === "y") { const q = code.length === 15 && yildizAc(code.slice(0, 9)), s = code.slice(9, 13); return q && /^[0-9a-f]{4}$/.test(s) && hex(check(code.slice(0, 13)), 2) === code.slice(13) ? { quarter: q, crackSeed: parseInt(s, 16), zemin: 0, sir: 0, yildiz: true } : null; }
+    if (typeof code !== "string" || !/^(1[0-9a-f]{10}|2[0-9a-f]{11}|3[0-9a-f]{12}|4[0-9a-f]{13})$/.test(code)) return null;
+    const old = code[0] === "1", w = old ? 4 : 5, body = code.slice(0, -2), zemin = code[0] > "2" ? parseInt(code[10], 16) : 0, sir = code[0] === "4" ? parseInt(code[11], 16) : 0; if (zemin >= ZEMIN || sir >= SIR.length) return null;
     if (hex(check(body), 2) !== code.slice(-2)) return null;
     const n = parseInt(code.slice(1, 1 + w), 16);
     const q = [3, 2, 1, 0].map(k => ({ m: (n >> (k * w + 2)) & (old ? 3 : 7), r: (n >> (k * w)) & 3 }));
-    return q.some(p => p.m > (old ? 2 : 5)) ? null : { quarter: q, crackSeed: parseInt(code.slice(1 + w, 5 + w), 16), zemin };
+    return q.some(p => p.m > (old ? 2 : 5)) ? null : { quarter: q, crackSeed: parseInt(code.slice(1 + w, 5 + w), 16), zemin, sir };
   }
 
-  root.Core = { KERVAN, haclar, hacDurum, yildizCini, yildizKod, yildizAc, yildizAsil, N, E, S, W, KAZI, SAYILIR, PANO, seriKural, kademe, seriIade, dallar, aynalar, panoCini, yerCini, gosterir, gorunen, ilkGuvenli, broke, tasla, BASE, CRACKS, MARKS, ELBOW, rng, around, mirror, karsi, turn, partners, makeTile, makeIznik, makeYildiz, order, progress, fulfils, BOLUM, ISKELE, YERLER, bolum, kalan, PANEL, WASH_MAX, job, shape, jobCheck, jobAfford, washed, wash, dugCount, fromQuarter, HAMAM, kenar, dikis, kazanc, cevrilecek, ayrilik, ev, evTuru, evOdul, linked, newState, hits, hairlines, included, longest, PAIR, isPair, pairPay, wrongMarks, value, dust, encode, decode };
+  root.Core = { OZ, OZ_ORAN, OZ_GARANTI, UKAZ, ukaz, ukazOdul, ukazCini, USTA_ORAN, USTA_GARANTI, KILAVUZ, TEK, tekCini, tekDurum, tekTamam, tekMi, AZ, ALTIN, IKIZ, ozVar, ozKat, ozSec, kaziHak, kaziBitti, altinlar, kumeler, KERVAN, haclar, hacDurum, yildizCini, yildizKod, yildizAc, yildizAsil, N, E, S, W, KAZI, SAYILIR, PANO, seriKural, kademe, seriIade, dallar, aynalar, panoCini, yerCini, gosterir, gorunen, ilkGuvenli, broke, tasla, BASE, CRACKS, MARKS, ELBOW, rng, around, mirror, karsi, turn, partners, makeTile, makeIznik, makeYildiz, order, progress, fulfils, BOLUM, ISKELE, YERLER, bolum, kalan, PANEL, WASH_MAX, job, shape, jobCheck, jobAfford, washed, wash, dugCount, SIR, SIR_UCRET, SIR_OGREN, sirla, kodCini, fromQuarter, HAMAM, kenar, dikis, kazanc, cevrilecek, ayrilik, ev, evTuru, evOdul, linked, newState, hits, hairlines, included, longest, PAIR, isPair, pairPay, wrongMarks, value, dust, encode, decode, yildizBag };
 })(globalThis);
