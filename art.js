@@ -251,6 +251,12 @@
     for (const [dx, dy, bit] of [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]]) { const far = open & bit, n = far ? 6 : 3; P.moveTo(x, y); for (let k = 1; k <= n; k++) { const o = (r() - .5) * 34, m = 16 + k * (far ? 19 : 15); P.lineTo(x + dx * m + (dy ? o : 0), y + dy * m + (dx ? o : 0)); } }
     return P;
   }
+  // Usta mührü: tırtıklı mercan balmumu, içinde sekiz köşeli yıldız
+  function muhur(g, x, y, s) {
+    const p = new Path2D(), y8 = new Path2D(); for (let k = 0; k <= 96; k++) { const a = k / 96 * 6.2832, q = s * (.93 + .07 * Math.cos(a * 14)); p.lineTo(Math.cos(a) * q, Math.sin(a) * q); } p.closePath(); for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, q = s * (k % 2 ? .42 : .58); y8.lineTo(Math.cos(a) * q, Math.sin(a) * q); } y8.closePath();
+    g.save(); g.translate(x, y); g.rotate(-.2); g.lineJoin = "round"; g.translate(0, s * .08); g.fillStyle = INK; g.fill(p); g.translate(0, -s * .08); g.strokeStyle = INK; g.lineWidth = s * .2; g.stroke(p); g.fillStyle = "#e8402a"; g.fill(p);
+    g.strokeStyle = "#ff8a72"; g.lineWidth = s * .06; g.beginPath(); g.arc(0, 0, s * .74, 0, 7); g.stroke(); g.fillStyle = "#fff6e2"; g.fill(y8); g.fillStyle = "#e8402a"; g.beginPath(); g.arc(0, 0, s * .2, 0, 7); g.fill(); g.restore();
+  }
   // Kenet: çatlağın iki yanını tutan metal dikişler
   function staple(g, x, y, w, a) {
     g.save(); g.translate(x, y); g.rotate(a); g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(-w / 2, 13); g.lineTo(-w / 2, 0); g.lineTo(w / 2, 0); g.lineTo(w / 2, 13); g.strokeStyle = INK; g.lineWidth = 25; g.stroke(); g.strokeStyle = "#c9d3dc"; g.lineWidth = 12; g.stroke(); g.restore();
@@ -284,5 +290,29 @@
   }
   let filmC;
   function film() { if (!filmC) { filmC = mk(SIZE); const g = filmC.getContext("2d"); g.fillStyle = "#f5d2a2"; g.fillRect(0, 0, SIZE, SIZE); } return filmC; }
-  root.Art = { yildizYolu, yildizGovde, UC, ZEMIN, SIZE, EDGE, CELL, COL, PALE, INK, SLIP, NAMES, mk, rr, motif, token, coin, mill, tool, ground, hole, pattern, crack, gild, kabarik, glint, soot, fault, staple, staples, mud, bare, damp, film };
+  /* Nadir buluşun patlaması: bölme öne fırlar, yıldız dilimleri ve halka açılır, parçalar saçılır; mordan sonra renk bütün çiniyi dolaşır. Düz renk ve mürekkep çizgi, bulanık ışıma yok.
+     p: { k: nadirlik 1-5, i: bölme, pic: desen, tohum }, t: patlayalı geçen ms, gerilirken eksi (p.ms: gerilme süresi). Çini koordinatında çizilir. */
+  const NADIR = [null, ["#5fce3a", "#c9f7a0", "#2c7d1f"], ["#2b9dff", "#a9deff", "#1450b8"], ["#a648ff", "#e0b8ff", "#5a1aa8"], ["#ff8a1f", "#ffd08a", "#b84a06"], ["#ffd21f", "#fff3a8", "#c48a00"]];
+  const patlaSure = k => 900 + k * 130;
+  function patla(g, p, t, calm) {
+    const { k, i } = p, [ana, acik, koyu] = NADIR[k], S = CELL, cx = EDGE + ((i & 3) + .5) * S, cy = EDGE + ((i >> 2) + .5) * S, out = q => 1 - (1 - q) ** 3, son = patlaSure(k); g.save(); g.lineJoin = g.lineCap = "round";
+    const kart = (s, a) => { const w = S * s; g.globalAlpha = a; g.fillStyle = INK; rr(g, cx - w / 2 - 9, cy - w / 2 - 9, w + 18, w + 22, 30 * s); g.fill(); g.fillStyle = ana; rr(g, cx - w / 2, cy - w / 2, w, w, 24 * s); g.fill(); const d = w * .84; g.save(); rr(g, cx - d / 2, cy - d / 2, d, d, 14 * s); g.clip(); g.drawImage(p.pic, cx - S / 2, cy - S / 2, S, S, cx - d / 2, cy - d / 2, d, d); g.restore(); g.globalAlpha = 1; };
+    if (calm) { kart(1, Math.min(1, (son - t) / 300)); g.restore(); return; }
+    if (t < 0) { // gerilme: parçalar içe çekilir, renk kademe kademe tırmanır
+      const q = Math.max(0, 1 + t / p.ms), ad = Math.min(k, 1 + Math.floor(q * k)), [r1, r2] = NADIR[ad], ic = (q * k) % 1; for (let n = 0; n < 6 + k * 3; n++) { const a = n * 2.4 + ad, u = S * (.5 + (1.1 + .12 * k) * (1 - (ic + n * .13) % 1)), b = 9 + n % 3 * 5; g.beginPath(); g.arc(cx + Math.cos(a) * u, cy + Math.sin(a) * u, b, 0, 7); g.strokeStyle = INK; g.lineWidth = 7; g.stroke(); g.fillStyle = n % 2 ? r1 : r2; g.fill(); }
+      const w = S * (1 - .2 * q), sx = Math.sin(t * .11) * 9 * q; g.translate(sx, 0); g.fillStyle = INK; rr(g, cx - w / 2 - 9, cy - w / 2 - 9, w + 18, w + 20, 28); g.fill(); g.fillStyle = r1; rr(g, cx - w / 2, cy - w / 2, w, w, 22); g.fill(); g.fillStyle = r2; const z = w * (.3 + .4 * q); rr(g, cx - z / 2, cy - z / 2, z, z, 16); g.fill(); g.restore(); return; }
+    if (k > 3) { g.globalAlpha = .62 * Math.min(1, t / 70) * Math.max(0, Math.min(1, (820 - t) / 320)); g.fillStyle = INK; rr(g, 0, 0, SIZE, SIZE, 30); g.fill(); g.globalAlpha = 1; } // turuncu çamurda kaybolmasın: çini bir an kararır
+    if (k > 2) for (let n = 0; n < 16; n++) for (let tur = 0; tur < k - 2; tur++) { // renk dalgası, bölmeden dışa
+      const d = Math.hypot((n & 3) - (i & 3), (n >> 2) - (i >> 2)), q = (t - 60 - d * 75 - tur * 190) / 280; if (q <= 0 || q >= 1) continue; const z = S * (.5 + .5 * Math.sin(Math.PI * q)); g.globalAlpha = .62 * Math.sin(Math.PI * q); g.fillStyle = tur % 2 ? acik : ana; rr(g, EDGE + ((n & 3) + .5) * S - z / 2, EDGE + ((n >> 2) + .5) * S - z / 2, z, z, 24); g.fill(); g.globalAlpha = 1; }
+    if (k > 2 && t < 640) { const q = t / 640, w = S * (.42 + .14 * k) * Math.sin(Math.PI * Math.sqrt(q)); for (const [o, r, a] of [[1, ana, .8], [.62, acik, .9], [.28, "#fff", 1]]) { g.globalAlpha = a; g.fillStyle = r; g.beginPath(); g.moveTo(cx - w * o * .3, cy); g.lineTo(cx - w * o * .62, cy - 1100); g.lineTo(cx + w * o * .62, cy - 1100); g.lineTo(cx + w * o * .3, cy); g.closePath(); g.fill(); } g.globalAlpha = 1; } // ışık sütunu, mordan sonra
+    const isin = [0, 7, 9, 11, 13, 15][k], iq = t / (340 + k * 55); if (iq < 1) { // yıldız patlaması: dolu dilimler fırlar, incelerek biter
+      const r = S * (.55 + (.3 + .34 * k) * out(Math.min(1, iq * 1.6))), en = Math.PI / isin * .62 * (1 - iq * iq), dilim = (n, uz) => { const a = (n + .25) * Math.PI * 2 / isin, z = n % 2 ? uz * .74 : uz; g.moveTo(cx + Math.cos(a) * S * .3, cy + Math.sin(a) * S * .3); g.lineTo(cx + Math.cos(a - en) * z, cy + Math.sin(a - en) * z); g.lineTo(cx + Math.cos(a) * z * 1.1, cy + Math.sin(a) * z * 1.1); g.lineTo(cx + Math.cos(a + en) * z, cy + Math.sin(a + en) * z); g.closePath(); };
+      g.beginPath(); for (let n = 0; n < isin; n++) dilim(n, r); g.strokeStyle = INK; g.lineWidth = 16 * (1 - iq) + 2; g.stroke(); for (const tek of [0, 1]) { g.beginPath(); for (let n = tek; n < isin; n += 2) dilim(n, r); g.fillStyle = tek ? acik : ana; g.fill(); } }
+    for (let n = 0; n < [0, 1, 1, 1, 2, 2][k]; n++) { const q = (t - 130 - n * 150) / (380 + k * 40); if (q <= 0 || q >= 1) continue; const r = S * (.45 + (.5 + .28 * k) * out(q)); for (const [w, c] of [[24, INK], [13, n % 2 ? ana : acik]]) { g.strokeStyle = c; g.lineWidth = w * (1 - q) + .5; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); } }
+    const kq = t / (300 + k * 45); if (kq < 1) { const s = 1 + (.1 + .085 * k) * Math.sin(Math.PI * Math.min(1, kq * 1.15)) * (1 - kq * .3); kart(s, kq < .75 ? 1 : (1 - kq) * 4); if (t < 90) { g.globalAlpha = 1 - t / 90; g.fillStyle = "#fff"; rr(g, cx - S * s / 2, cy - S * s / 2, S * s, S * s, 24); g.fill(); g.globalAlpha = 1; } }
+    let h = p.tohum | 1; const R = () => ((h = Math.imul(h, 48271) & 0x7fffffff) / 0x7fffffff); // parçalar: yuvarlak, kare ve damla; hızla çıkar, yavaşlar, düşer
+    for (let n = 0; n < [0, 14, 24, 36, 54, 64][k]; n++) { const a = R() * Math.PI * 2, v = S * (.7 + R() * (.5 + .42 * k)), b = 15 + R() * (15 + 4 * k), d = R() * 6, c = [ana, ana, acik, koyu, "#fff"][Math.floor(R() * 5)], omur = 480 + R() * (son - 520), q = t / omur; if (q >= 1) continue; const f = out(q); g.save(); g.translate(cx + Math.cos(a) * v * f, cy + Math.sin(a) * v * f + S * 1.5 * q * q); g.rotate(d + q * 5 * (n % 2 ? 1 : -1)); const z = q > .7 ? (1 - q) / .3 : 1; g.scale(z, z); g.beginPath(); if (n % 3 === 0) g.arc(0, 0, b * .5, 0, 7); else if (n % 3 === 1) rr(g, -b / 2, -b / 2, b, b, b * .28); else { g.moveTo(0, -b * .75); g.lineTo(b * .45, 0); g.lineTo(0, b * .75); g.lineTo(-b * .45, 0); g.closePath(); } g.strokeStyle = INK; g.lineWidth = 7; g.stroke(); g.fillStyle = c; g.fill(); g.restore(); }
+    g.restore();
+  }
+  root.Art = { muhur, NADIR, patla, patlaSure, yildizYolu, yildizGovde, UC, ZEMIN, SIZE, EDGE, CELL, COL, PALE, INK, SLIP, NAMES, mk, rr, motif, token, coin, mill, tool, ground, hole, pattern, crack, gild, kabarik, glint, soot, fault, staple, staples, mud, bare, damp, film };
 })(globalThis);
